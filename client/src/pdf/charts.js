@@ -1,4 +1,4 @@
-import { Chart, trendChartConfig, sleepChartConfig } from '../utils/charts.js';
+import { Chart, trendChartConfig, sleepChartConfig, spendingChartConfig } from '../utils/charts.js';
 import { CHART_SIZE } from './document.js';
 
 // Light-theme colours so charts print the same whatever theme the device is in.
@@ -9,6 +9,7 @@ const PRINT_COLORS = {
   muted: '#6b7078',
   grid: '#e2dfd8',
   sleep: '#5a6bb0',
+  money: '#8a6d1f',
 };
 
 // Draw at 1.5 CSS px per PDF point, then 3× pixel density, so text and lines stay crisp.
@@ -27,7 +28,8 @@ function renderImage(config) {
 }
 
 // Renders each emotion/urge trend chart off-screen and returns trackerId → PNG data URL,
-// plus `sleep` → the hours-slept chart when any hours were entered.
+// plus `sleep` → the hours-slept chart when any hours were entered, and `spending` → the
+// money-spent chart when any amounts were entered.
 export function renderChartImages(report) {
   const images = {};
   for (const stat of [...report.emotions, ...report.urges]) {
@@ -35,6 +37,9 @@ export function renderChartImages(report) {
   }
   if (report.sleep.nightsWithHours) {
     images.sleep = renderImage(sleepChartConfig(report.sleep, report.dates, PRINT_COLORS, { still: true }));
+  }
+  if (report.spending.daysRecorded) {
+    images.spending = renderImage(spendingChartConfig(report.spending, report.dates, PRINT_COLORS, { still: true }));
   }
   return images;
 }

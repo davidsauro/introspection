@@ -4,6 +4,7 @@
 import { addDays, formatLong, formatMedium, formatRange, formatShort, formatWeekday } from '../utils/dates.js';
 import { formatNumber, visibleForDay } from '../utils/report.js';
 import { MODULES, compareSkills } from '../utils/skills.js';
+import { formatMoney, formatMoneyShort } from '../utils/money.js';
 
 export const PAGE = { size: 'LETTER', margins: [40, 48, 40, 44] };
 // Content width in points: Letter is 612pt wide.
@@ -20,6 +21,7 @@ const C = {
   period: '#c23a3a',
   ovulation: '#2f8a52',
   sleep: '#5a6bb0',
+  money: '#8a6d1f',
   text: '#23262b',
   muted: '#6b7078',
   border: '#e2dfd8',
@@ -225,6 +227,12 @@ function sleepBox(sleep) {
 const sleepHeading = (date) =>
   heading(['Sleep  ', { text: `last night · ${formatMedium(addDays(date, -1))}`, bold: false, fontSize: 8.5, color: C.muted }]);
 
+function spendingBox(cents) {
+  return answerRows([
+    ['Money spent', cents == null ? { text: 'Not entered', color: C.muted } : { text: formatMoney(cents), bold: true }],
+  ]);
+}
+
 function notesBox(notes) {
   const text = notes?.trim();
   return card(text ? { text: notes, fontSize: 9, lineHeight: 1.25 } : { text: 'No notes.', fontSize: 9, color: C.muted });
@@ -252,7 +260,10 @@ export function daySection(date, day, catalog, { pageBreak } = {}) {
 
   content.push({
     columns: [
-      { width: '*', stack: [heading('Period'), periodBox(day.period, day.ovulating)] },
+      {
+        width: '*',
+        stack: [heading('Period'), periodBox(day.period, day.ovulating), heading('Money'), spendingBox(day.spentCents)],
+      },
       { width: '*', stack: [sleepHeading(date), sleepBox(day.sleep)] },
     ],
     columnGap: 12,
@@ -343,6 +354,18 @@ function heatmapTable(report, from, to) {
       })),
     ]);
   }
+
+  body.push(sectionRow('Money'));
+  body.push([
+    { text: 'Spent', bold: true },
+    ...report.spending.amounts.slice(start, end + 1).map((c) => ({
+      text: formatMoneyShort(c),
+      fontSize: 6,
+      bold: true,
+      alignment: 'center',
+      fillColor: c !== null ? tint(C.money, 22) : C.surface2,
+    })),
+  ]);
 
   if (report.medications.length) {
     body.push(sectionRow('Medications'));
@@ -530,6 +553,28 @@ function sleepSummaryCard(sleep) {
   ]);
 }
 
+function spendingChartCard(spending, image) {
+  return card({
+    stack: [
+      { text: 'Money spent', bold: true, fontSize: 9 },
+      image
+        ? { image, width: CHART_SIZE.width, height: CHART_SIZE.height, margin: [0, 4, 0, 0] }
+        : { text: 'No amounts entered in this range.', fontSize: 8, color: C.muted, margin: [0, 4, 0, 0] },
+    ],
+  });
+}
+
+function spendingSummaryCard(spending, dayCount) {
+  const none = { text: '—', color: C.muted };
+  const has = spending.daysRecorded > 0;
+  return answerRows([
+    ['Total', has ? { text: formatMoney(spending.total), bold: true } : none],
+    ['Days entered', { text: `${spending.daysRecorded} of ${dayCount} days` }],
+    ['Average a day', has ? { text: formatMoney(spending.average) } : none],
+    ['Most in a day', has ? { text: formatMoney(spending.max) } : none],
+  ]);
+}
+
 export function summarySection(report, chartImages = {}) {
   const from = report.dates[0];
   const to = report.dates.at(-1);
@@ -552,7 +597,7 @@ export function summarySection(report, chartImages = {}) {
     text: [
       'Shading shows how strong each rating was for its scale. ',
       { text: '•', color: C.danger, fontSize: 10 },
-      ' = acted on.  Red = bleeding.  Green = ovulating.  Y / N = yes / no (medication taken, sleep boxes).  Shaded skill cells = skill used.',
+      ' = acted on.  Red = bleeding.  Green = ovulating.  Y / N = yes / no (medication taken, sleep boxes).  Money is in whole dollars (k = thousands).  Shaded skill cells = skill used.',
     ],
     fontSize: 7,
     color: C.muted,
@@ -568,6 +613,10 @@ export function summarySection(report, chartImages = {}) {
   }
   content.push({ stack: [heading('Period'), periodSummary(report)], unbreakable: true });
   content.push(heading('Sleep'), ...cardRows([sleepChartCard(report.sleep, chartImages.sleep), sleepSummaryCard(report.sleep)], 2));
+  content.push(
+    heading('Money'),
+    ...cardRows([spendingChartCard(report.spending, chartImages.spending), spendingSummaryCard(report.spending, report.dates.length)], 2)
+  );
   if (report.medications.length) {
     content.push({ stack: [heading('Medications'), medicationTable(report.medications)], unbreakable: true });
   }
@@ -585,8 +634,8 @@ export function summarySection(report, chartImages = {}) {
 /*
  * report:      buildReport() for the range
  * catalog:     the catalog store (emotions, urges, medications)
- * chartImages: trackerId → PNG data URL, and `sleep` → the hours chart (optional; omitted
- *              charts show a text summary)
+ * chartImages: trackerId → PNG data URL, `sleep` → the hours chart and `spending` → the
+ *              money chart (optional; omitted charts show a text summary)
  */
 export function buildPdfDocument({ report, catalog, chartImages = {}, title = 'Diary Card' }) {
   const from = report.dates[0];

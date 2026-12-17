@@ -18,6 +18,7 @@
   --ovulation: #2f8a52;
   --ovulation-contrast: #ffffff;
   --sleep: #5a6bb0;
+  --money: #8a6d1f;
   --focus: #2f6fdb;
   --radius: 14px;
   --radius-sm: 10px;
@@ -49,6 +50,7 @@
     --ovulation: #62c98a;
     --ovulation-contrast: #0c2416;
     --sleep: #95a5e6;
+    --money: #d8b458;
     --focus: #7aa7ff;
     --shadow: none;
   }

@@ -22,6 +22,7 @@ export function normalizeDay(raw) {
     period: raw.period ?? null, // null, or { flow: 'light' | 'medium' | 'heavy' | null }
     ovulating: !!raw.ovulating,
     sleep: raw.sleep ?? null, // null, or { hours: number | null, fellAsleepQuickly, stayedAsleep }
+    spentCents: raw.spentCents ?? null, // null (nothing entered), or money spent in cents; 0 is an entry
   };
 }
 
@@ -35,13 +36,14 @@ export function isEmptyDay(day) {
       !Object.keys(day.skills ?? {}).length &&
       !day.period &&
       !day.ovulating &&
-      !day.sleep)
+      !day.sleep &&
+      day.spentCents == null)
   );
 }
 
 /*
  * Each change is queued under a key naming the one thing it changes: 'notes', 'period',
- * 'ovulating', 'sleep', or 'rating:<trackerId>', 'medication:<id>', 'trackerNote:<trackerId>',
+ * 'ovulating', 'sleep', 'spentCents', or 'rating:<trackerId>', 'medication:<id>', 'trackerNote:<trackerId>',
  * 'skill:<id>'. Its value is in the shape PUT /api/days/:date takes, read from a day by fieldOf.
  */
 const LISTS = { rating: 'ratings', medication: 'medications', trackerNote: 'trackerNotes', skill: 'skills' };
@@ -63,7 +65,7 @@ export function fieldOf(day, key) {
     case 'skill':
       return { skillId: id, used: !!day.skills[id] };
     default:
-      return day[kind]; // notes, period, ovulating, sleep
+      return day[kind]; // notes, period, ovulating, sleep, spentCents
   }
 }
 
@@ -287,6 +289,11 @@ export const useDayStore = defineStore('day', {
     setSleep(sleep) {
       const empty = sleep.hours === null && !sleep.fellAsleepQuickly && !sleep.stayedAsleep;
       this.change('sleep', (day) => (day.sleep = empty ? null : sleep));
+    },
+
+    // Money spent that day in cents; null clears it.
+    setSpent(cents) {
+      this.change('spentCents', (day) => (day.spentCents = cents));
     },
 
     setSkill(skill, used) {

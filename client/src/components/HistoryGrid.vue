@@ -1,8 +1,9 @@
 <script setup>
 import { formatWeekday } from '../utils/dates.js';
 import { formatNumber } from '../utils/report.js';
+import { formatMoney, formatMoneyShort } from '../utils/money.js';
 
-// Tracker × date heatmap with period and sleep rows, and a medication row per medication.
+// Tracker × date heatmap with period, sleep and money rows, and a medication row per medication.
 defineProps({
   report: { type: Object, required: true }, // from buildReport()
 });
@@ -87,6 +88,22 @@ const sleepMark = (night, key) => (!night ? '' : night[key] ? '✓' : '✗');
           <th class="name" scope="row" :title="row.label">{{ row.label }}</th>
           <td v-for="(n, i) in report.sleep.nights" :key="i" class="cell sleep-check" :class="{ yes: n?.[row.key] }">
             {{ sleepMark(n, row.key) }}
+          </td>
+        </tr>
+
+        <tr class="section">
+          <th :colspan="report.dates.length + 1" scope="colgroup">Money</th>
+        </tr>
+        <tr>
+          <th class="name" scope="row">Spent</th>
+          <td
+            v-for="(c, i) in report.spending.amounts"
+            :key="i"
+            class="cell money"
+            :class="{ has: c !== null }"
+            :title="c !== null ? formatMoney(c) : undefined"
+          >
+            {{ formatMoneyShort(c) }}
           </td>
         </tr>
 
@@ -247,6 +264,16 @@ td {
 
 .sleep.has {
   background: color-mix(in srgb, var(--sleep) 20%, var(--surface));
+}
+
+.money {
+  font-size: 0.72rem;
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.money.has {
+  background: color-mix(in srgb, var(--money) 20%, var(--surface));
 }
 
 .sleep-check {

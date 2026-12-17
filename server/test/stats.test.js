@@ -48,14 +48,15 @@ test('every kind of entry counts, but cleared days and blank notes do not', asyn
   await c.put('/api/days/2026-04-05', { period: { flow: 'light' } });
   await c.put('/api/days/2026-04-06', { sleep: { hours: 7.5 } });
   await c.put('/api/days/2026-04-07', { ovulating: true });
-  assert.equal((await stats('2026-04-07')).streak, 7);
+  await c.put('/api/days/2026-04-08', { spentCents: 0 }); // spending nothing still counts
+  assert.equal((await stats('2026-04-08')).streak, 8);
 
   // A day that was filled in and then completely cleared.
-  await rate('2026-04-08');
-  await c.put('/api/days/2026-04-08', { ratings: [{ trackerId: tracker.id, value: null }], notes: '   ' });
-  const s = await stats('2026-04-08');
-  assert.equal(s.streak, 7); // 04-08 doesn't count, so the run ends at 04-07 (yesterday)
-  assert.equal(s.totalEntries, 12); // 5 from the previous test + 7 here
+  await rate('2026-04-09');
+  await c.put('/api/days/2026-04-09', { ratings: [{ trackerId: tracker.id, value: null }], notes: '   ' });
+  const s = await stats('2026-04-09');
+  assert.equal(s.streak, 8); // 04-09 doesn't count, so the run ends at 04-08 (yesterday)
+  assert.equal(s.totalEntries, 13); // 5 from the previous test + 8 here
 });
 
 test('skillsUsed counts every tick, all time', async () => {

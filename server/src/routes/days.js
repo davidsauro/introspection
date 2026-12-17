@@ -8,8 +8,9 @@ const MAX_RANGE_DAYS = 366;
 const MAX_NOTES = 20000;
 const MAX_TRACKER_NOTE = 5000;
 const FLOWS = ['light', 'medium', 'heavy'];
+const MAX_SPENT_CENTS = 100_000_000; // $1,000,000, as the database allows
 
-const emptyDay = (date) => ({ date, notes: '', ratings: [], medications: [], trackerNotes: [], skills: [], period: null, ovulating: false, sleep: null });
+const emptyDay = (date) => ({ date, notes: '', ratings: [], medications: [], trackerNotes: [], skills: [], period: null, ovulating: false, sleep: null, spentCents: null });
 
 // Loads days in [from, to] keyed by date. Only dates with something stored are included.
 export function loadDays(from, to) {
@@ -58,6 +59,9 @@ export function loadDays(from, to) {
       stayedAsleep: !!r.stayed_asleep,
     };
   }
+  for (const r of db.prepare('SELECT date, cents FROM spending_log WHERE date BETWEEN ? AND ?').all(from, to)) {
+    ensure(r.date).spentCents = r.cents;
+  }
   return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -85,10 +89,11 @@ daysRouter.get('/:date', (req, res) => {
  *     skills?: [{ skillId, used: bool }],
  *     period?: { flow: 'light' | 'medium' | 'heavy' | null } | null,
  *     ovulating?: bool,
- *     sleep?: { hours: number | null, fellAsleepQuickly?: bool, stayedAsleep?: bool } | null }
+ *     sleep?: { hours: number | null, fellAsleepQuickly?: bool, stayedAsleep?: bool } | null,
+ *     spentCents?: int | null }
  * A null value/taken clears that entry; a null or blank note deletes it; a null period means
  * no bleeding that day; ovulating false unmarks the day. sleep replaces the whole night; null, or no hours and nothing ticked,
- * clears it.
+ * clears it. spentCents is money spent that day in cents (0 = nothing spent); null clears it.
  *
  * scaleMax is the scale the value was chosen on. It may be the tracker's current scale, or the
  * scale an existing rating for this day was recorded on (so old entries can be edited in place
@@ -96,7 +101,7 @@ daysRouter.get('/:date', (req, res) => {
  */
 daysRouter.put('/:date', (req, res) => {
   const date = assertDate(req.params.date);
-  const { notes, ratings = [], medications = [], trackerNotes = [], skills = [], period, ovulating, sleep } = req.body ?? {};
+  const { notes, ratings = [], medications = [], trackerNotes = [], skills = [], period, ovulating, sleep, spentCents } = req.body ?? {};
   if (notes !== undefined && (typeof notes !== 'string' || notes.length > MAX_NOTES)) {
     throw new HttpError(400, `notes must be a string of at most ${MAX_NOTES} characters`);
   }
@@ -135,6 +140,7 @@ daysRouter.put('/:date', (req, res) => {
     if (sleep.fellAsleepQuickly !== undefined) assertBool(sleep.fellAsleepQuickly, 'fellAsleepQuickly');
     if (sleep.stayedAsleep !== undefined) assertBool(sleep.stayedAsleep, 'stayedAsleep');
   }
+  if (spentCents != null) assertInt(spentCents, 'spentCents', 0, MAX_SPENT_CENTS);
 
   const getTracker = db.prepare('SELECT id, scale_max FROM trackers WHERE id = ?');
   const getExisting = db.prepare('SELECT scale_max FROM ratings WHERE date = ? AND tracker_id = ?');
@@ -225,6 +231,13 @@ daysRouter.put('/:date', (req, res) => {
              fell_asleep_quickly = excluded.fell_asleep_quickly, stayed_asleep = excluded.stayed_asleep`
         ).run(date, hours, quick, stayed);
       }
+    }
+
+    if (spentCents === null) db.prepare('DELETE FROM spending_log WHERE date = ?').run(date);
+    else if (spentCents !== undefined) {
+      db.prepare(
+        'INSERT INTO spending_log (date, cents) VALUES (?, ?) ON CONFLICT(date) DO UPDATE SET cents = excluded.cents'
+      ).run(date, spentCents);
     }
   })();
 

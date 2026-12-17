@@ -1,5 +1,6 @@
 import { normalizeDay, isEmptyDay } from '../stores/day.js';
 import { compareSkills } from './skills.js';
+import { addDays, weekStart } from './dates.js';
 
 // Builds everything History and the PDF report need for a date range.
 // `rawDays` is the /api/days?from&to response; `dates` is every date in the range.
@@ -61,6 +62,7 @@ export function buildReport(catalog, rawDays, dates) {
     // Per date: true when she marked ovulating that day.
     ovulation: dates.map((date) => !!days[date]?.ovulating),
     sleep: sleepStats(dates.map((date) => days[date]?.sleep ?? null)),
+    spending: spendingStats(dates.map((date) => days[date]?.spentCents ?? null)),
     emotions: emotions.map(trackerStats),
     urges: urges.map(trackerStats),
     medications: medications.map(medStats),
@@ -85,6 +87,20 @@ function sleepStats(nights) {
   };
 }
 
+// Per date: null (nothing entered) or cents spent, plus the total, the number of days with an
+// amount entered (including $0 days), the average over those days, and the largest day.
+function spendingStats(amounts) {
+  const entered = amounts.filter((c) => c !== null);
+  const total = entered.reduce((s, c) => s + c, 0);
+  return {
+    amounts,
+    total,
+    daysRecorded: entered.length,
+    average: entered.length ? Math.round(total / entered.length) : null,
+    max: entered.length ? Math.max(...entered) : null,
+  };
+}
+
 // What a single day shows: active items, plus archived ones that have data on that day.
 export function visibleForDay(catalog, day) {
   const ratings = day?.ratings ?? {};
@@ -99,3 +115,34 @@ export function visibleForDay(catalog, day) {
 }
 
 export const formatNumber = (n) => (n === null ? '–' : Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/*
+ * Money spent per week, for the `weeks` weeks (Sunday to Saturday) up to and including the
+ * week `end` falls in, oldest first. The last week stops at `end`, so it may be partial.
+ * `rawDays` is the /api/days response covering at least weeklySpendingRange(end, weeks).
+ * Each week: { start, end, total (cents), daysRecorded, partial }. total is null when no amount
+ * was entered that week ($0 days count as entered).
+ */
+export function weeklySpending(rawDays, end, weeks) {
+  const cents = new Map(rawDays.filter((d) => d.spentCents != null).map((d) => [d.date, d.spentCents]));
+  const first = addDays(weekStart(end), -7 * (weeks - 1));
+  const out = [];
+  for (let i = 0; i < weeks; i++) {
+    const start = addDays(first, 7 * i);
+    const last = i === weeks - 1 ? end : addDays(start, 6);
+    let total = 0;
+    let daysRecorded = 0;
+    for (let d = start; d <= last; d = addDays(d, 1)) {
+      if (!cents.has(d)) continue;
+      total += cents.get(d);
+      daysRecorded++;
+    }
+    out.push({ start, end: last, total: daysRecorded ? total : null, daysRecorded, partial: last < addDays(start, 6) });
+  }
+  return out;
+}
+
+// The dates weeklySpending() needs: { from, to }.
+export function weeklySpendingRange(end, weeks) {
+  return { from: addDays(weekStart(end), -7 * (weeks - 1)), to: end };
+}

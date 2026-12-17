@@ -43,6 +43,7 @@ describe('normalizeDay / isEmptyDay', () => {
       period: null,
       ovulating: false,
       sleep: null,
+      spentCents: null,
     });
     expect(isEmptyDay(d)).toBe(false);
   });
@@ -181,6 +182,20 @@ describe('autosave', () => {
     expect(api.put.mock.calls[1][1].sleep).toBeNull();
 
     expect(isEmptyDay(normalizeDay({ ...emptyRaw('2026-03-01'), sleep: { hours: null, fellAsleepQuickly: true, stayedAsleep: false } }))).toBe(false);
+  });
+
+  it('saves money spent in cents, keeps $0 as an entry, and clears with null', async () => {
+    store.setSpent(1250);
+    expect(store.day.spentCents).toBe(1250);
+    await store.flush();
+    expect(api.put.mock.calls[0][1].spentCents).toBe(1250);
+
+    store.setSpent(null);
+    await store.flush();
+    expect(api.put.mock.calls[1][1].spentCents).toBeNull();
+
+    expect(isEmptyDay(normalizeDay({ ...emptyRaw('2026-03-01'), spentCents: 0 }))).toBe(false);
+    expect(isEmptyDay(normalizeDay({ ...emptyRaw('2026-03-01'), spentCents: null }))).toBe(true);
   });
 
   it('clearing a rating sends null, and acted-on needs a rating first', async () => {

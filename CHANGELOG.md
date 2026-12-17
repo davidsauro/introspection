@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Money spent
+- **Day screen:** a Money section under Sleep with one box for how much she spent that day, in dollars ("12", "12.50", "$1,234.56"). It saves as she types, like hours slept, and says so if the amount can't be read. Leaving it blank means nothing entered. **$0** is kept as its own entry ("spent nothing"), and counts towards the day streak.
+- **History:** a Money row in the grid shows each day's amount in whole dollars (full amount on hover), and a Money chart shows a bar per day with the total and the average for days with an amount.
+- **Weekly totals:** beside it, a chart of money spent per week (Sunday to Saturday) for the 12 weeks up to the end of the range shown, so the trend is visible even on the 7-day view. The current week is drawn paler and marked "so far". Hovering on a bar shows the week's dates, its total and how many days had an amount. The header gives the average for full weeks.
+- **PDF export:** each day page shows Money spent under Period. The range summary adds a Money row to the overview grid, a bar chart, and total / days entered / average / most in a day.
+- **Under the hood:** migration v8 adds a `spending_log` table storing whole cents, so totals are exact. The API takes and returns `spentCents` (an integer from 0 to 100,000,000, or `null` to clear).
+- **Tests:** 2 new server tests (56 in total) and 13 new client tests (100 in total).
+
 ### Writing survives a lost connection
 - **Kept on the device until saved:** every change is written to the browser's storage (`localStorage`) as it's made, and removed once the server confirms it. A refresh, a closed tab, or iOS unloading the app while offline no longer loses anything. Works in Safari (iPhone, iPad, Mac), Chrome, Edge, Firefox and Samsung Internet.
 - **Restored on reopening:** unsaved changes are put back on screen and sent, for whichever days they belong to. Each is first checked against the server. If the server already has it, it isn't sent again. If the day was changed on another device since, the other device's version wins, except for notes: her unsaved text is added below the other device's, under "— Recovered from this device —", so nothing written is lost.

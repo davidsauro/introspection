@@ -9,13 +9,14 @@ import MedicationList from './MedicationList.vue';
 import SkillsSection from './SkillsSection.vue';
 import PeriodCard from './PeriodCard.vue';
 import SleepCard from './SleepCard.vue';
+import SpendingCard from './SpendingCard.vue';
 
 // One day laid out as the diary card on the Day screen. The PDF (src/pdf/document.js)
 // shows the same items via visibleForDay().
 const props = defineProps({
   day: { type: Object, required: true }, // normalized day (see stores/day.js)
 });
-const emit = defineEmits(['rate', 'acted', 'medication', 'notes', 'tracker-note', 'skill', 'period', 'ovulating', 'sleep']);
+const emit = defineEmits(['rate', 'acted', 'medication', 'notes', 'tracker-note', 'skill', 'period', 'ovulating', 'sleep', 'spent']);
 
 const catalog = useCatalogStore();
 const visible = computed(() => visibleForDay(catalog, props.day));
@@ -76,6 +77,11 @@ const lastNight = computed(() => formatMedium(addDays(props.day.date, -1)));
             <span class="muted small">Last night · {{ lastNight }}</span>
           </h2>
           <SleepCard :sleep="day.sleep" @set="emit('sleep', $event)" />
+        </section>
+
+        <section>
+          <h2 class="section-title">Money</h2>
+          <SpendingCard :cents="day.spentCents" @set="emit('spent', $event)" />
         </section>
       </div>
 

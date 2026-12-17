@@ -130,6 +130,7 @@ onBeforeRouteLeave(() => store.flush());
       @period="store.setPeriod"
       @ovulating="store.setOvulating"
       @sleep="store.setSleep"
+      @spent="store.setSpent"
     />
   </div>
 </template>

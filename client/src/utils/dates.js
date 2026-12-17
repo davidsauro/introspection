@@ -34,6 +34,11 @@ export function daysBetween(from, to) {
   return Math.round((toUtc(to) - toUtc(from)) / 864e5);
 }
 
+// The Sunday that starts the week a date falls in (weeks run Sunday to Saturday).
+export function weekStart(date) {
+  return addDays(date, -toUtc(date).getUTCDay());
+}
+
 export function dateRange(from, to) {
   const out = [];
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);

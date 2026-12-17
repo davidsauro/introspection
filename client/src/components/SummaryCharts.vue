@@ -3,6 +3,8 @@ import TrendChart from './TrendChart.vue';
 import MedicationChart from './MedicationChart.vue';
 import PeriodCalendar from './PeriodCalendar.vue';
 import SleepChart from './SleepChart.vue';
+import SpendingChart from './SpendingChart.vue';
+import WeeklySpendingChart from './WeeklySpendingChart.vue';
 import { formatNumber } from '../utils/report.js';
 
 defineProps({
@@ -60,6 +62,14 @@ defineProps({
     <section>
       <h2 class="section-title">Sleep</h2>
       <SleepChart :sleep="report.sleep" :dates="report.dates" />
+    </section>
+
+    <section>
+      <h2 class="section-title">Money</h2>
+      <div class="charts">
+        <SpendingChart :spending="report.spending" :dates="report.dates" />
+        <WeeklySpendingChart :end="report.dates.at(-1)" />
+      </div>
     </section>
 
     <section v-if="report.medications.length">

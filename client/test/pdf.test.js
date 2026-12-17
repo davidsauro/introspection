@@ -77,6 +77,7 @@ const raw = [
     period: { flow: 'heavy' },
     ovulating: true,
     sleep: { hours: 7.5, fellAsleepQuickly: false, stayedAsleep: true },
+    spentCents: 4275,
   },
   { date: '2026-03-04', notes: '', ratings: [{ trackerId: 2, value: 5, scaleMax: 5, actedOn: null }], medications: [] },
 ];
@@ -126,6 +127,12 @@ describe('single-day PDF', () => {
     expect(words.some((w) => /^last night · .*Mar.* 1/.test(w))).toBe(true);
   });
 
+  it('shows money spent', () => {
+    expect(words).toContain('Money');
+    expect(words).toContain('Money spent');
+    expect(words).toContain('$42.75');
+  });
+
   it('renders to a one-page PDF', async () => {
     const { buffer, pages } = await render(doc);
     expect(buffer.subarray(0, 5).toString()).toBe('%PDF-');
@@ -146,6 +153,7 @@ describe('day with no entry', () => {
     const words = texts(doc.content);
     expect(words).toContain('Bleeding');
     expect(words).toContain('No sleep recorded.');
+    expect(words).toContain('Not entered'); // money spent
   });
 });
 
@@ -189,6 +197,14 @@ describe('multi-day PDF', () => {
     expect(words).toContain('1 of 1 nights'); // stayed asleep
   });
 
+  it('summarises money spent', () => {
+    expect(words).toContain('MONEY');
+    expect(words).toContain('$43'); // heatmap cell, whole dollars
+    expect(words).toContain('No amounts entered in this range.'); // no chart image given
+    expect(words).toContain('1 of 7 days');
+    expect(words.filter((w) => w === '$42.75').length).toBeGreaterThanOrEqual(3); // total, average, most + day page
+  });
+
   it('splits a long range into several heatmap tables', () => {
     const long = buildPdfDocument({ report: reportFor('2026-03-01', '2026-03-31'), catalog });
     const heatmaps = long.content.filter((n) => n.table?.headerRows === 1 && n.table.widths[0] === 84);
@@ -210,7 +226,7 @@ describe('multi-day PDF', () => {
   it('embeds chart images when given', async () => {
     // 1×1 transparent PNG
     const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
-    const withCharts = buildPdfDocument({ report, catalog, chartImages: { 1: png, 4: png, sleep: png } });
+    const withCharts = buildPdfDocument({ report, catalog, chartImages: { 1: png, 4: png, sleep: png, spending: png } });
     expect(JSON.stringify(withCharts.content)).toContain(png);
     const { pages } = await render(withCharts);
     expect(pages).toBeGreaterThanOrEqual(8);

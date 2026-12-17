@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildReport, formatNumber, visibleForDay } from '../src/utils/report.js';
-import { dateRange } from '../src/utils/dates.js';
+import { buildReport, formatNumber, visibleForDay, weeklySpending, weeklySpendingRange } from '../src/utils/report.js';
+import { dateRange, weekStart } from '../src/utils/dates.js';
 
 const trackers = [
   { id: 1, kind: 'emotion', name: 'Sadness', scaleMax: 5, trackActed: false, archived: false },
@@ -40,6 +40,7 @@ const raw = [
     medications: [{ medicationId: 1, taken: true }],
     skills: [1, 2, 4],
     ovulating: true,
+    spentCents: 0,
   },
   {
     date: '2026-03-03',
@@ -49,6 +50,7 @@ const raw = [
     skills: [2],
     period: { flow: 'heavy' },
     sleep: { hours: 6.5, fellAsleepQuickly: true, stayedAsleep: false },
+    spentCents: 2599,
   },
   // A day that exists in the database but has had everything cleared.
   { date: '2026-03-04', notes: '  ', ratings: [], medications: [] },
@@ -119,6 +121,11 @@ describe('buildReport', () => {
     expect([report.sleep.average, report.sleep.nightsWithHours]).toEqual([6.5, 1]);
   });
 
+  it('lists money spent per day and totals it, counting $0 days', () => {
+    expect(report.spending.amounts).toEqual([0, null, 2599, null]);
+    expect(report.spending).toMatchObject({ total: 2599, daysRecorded: 2, average: 1300, max: 2599 });
+  });
+
   it('handles a range with no data at all', () => {
     const empty = buildReport(catalog, [], dateRange('2026-04-01', '2026-04-03'));
     expect(empty.daysWithEntries).toBe(0);
@@ -128,6 +135,7 @@ describe('buildReport', () => {
     expect(empty.period).toEqual([null, null, null]);
     expect(empty.ovulation).toEqual([false, false, false]);
     expect([empty.sleep.average, empty.sleep.nightsWithHours]).toEqual([null, 0]);
+    expect(empty.spending).toEqual({ amounts: [null, null, null], total: 0, daysRecorded: 0, average: null, max: null });
   });
 });
 
@@ -147,5 +155,40 @@ describe('formatNumber', () => {
     expect(formatNumber(3)).toBe('3');
     expect(formatNumber(2.25)).toBe('2.3');
     expect(formatNumber(null)).toBe('–');
+  });
+});
+
+describe('weekly spending', () => {
+  it('finds the Sunday that starts each week', () => {
+    expect(weekStart('2026-12-17')).toBe('2026-12-13'); // Thursday
+    expect(weekStart('2026-12-13')).toBe('2026-12-13'); // Sunday itself
+    expect(weekStart('2026-12-19')).toBe('2026-12-13'); // Saturday
+    expect(weekStart('2027-01-01')).toBe('2026-12-27'); // across a year end
+  });
+
+  it('asks for every day from the first Sunday to the end date', () => {
+    expect(weeklySpendingRange('2026-12-17', 3)).toEqual({ from: '2026-11-29', to: '2026-12-17' });
+  });
+
+  it('totals each week, oldest first, with the last week cut short at the end date', () => {
+    const raw = [
+      { date: '2026-11-29', spentCents: 1000 }, // Sun, week 1
+      { date: '2026-12-05', spentCents: 250 }, // Sat, week 1
+      { date: '2026-12-08', spentCents: 0 }, // week 2: spent nothing, still entered
+      { date: '2026-12-14', spentCents: 4275 }, // week 3
+      { date: '2026-12-18', spentCents: 9999 }, // after the end date: left out
+      { date: '2026-12-15', spentCents: null, notes: 'no amount' },
+    ];
+    const weeks = weeklySpending(raw, '2026-12-17', 3);
+    expect(weeks).toEqual([
+      { start: '2026-11-29', end: '2026-12-05', total: 1250, daysRecorded: 2, partial: false },
+      { start: '2026-12-06', end: '2026-12-12', total: 0, daysRecorded: 1, partial: false },
+      { start: '2026-12-13', end: '2026-12-17', total: 4275, daysRecorded: 1, partial: true },
+    ]);
+  });
+
+  it('leaves weeks with nothing entered empty, and a Saturday end makes a full week', () => {
+    const weeks = weeklySpending([], '2026-12-19', 2);
+    expect(weeks.map((w) => [w.total, w.daysRecorded, w.partial])).toEqual([[null, 0, false], [null, 0, false]]);
   });
 });

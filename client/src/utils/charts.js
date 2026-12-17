@@ -12,6 +12,7 @@ import {
 } from 'chart.js';
 import { addDays, formatShort } from './dates.js';
 import { formatNumber } from './report.js';
+import { formatMoney } from './money.js';
 
 Chart.register(LineController, LineElement, PointElement, BarController, BarElement, LinearScale, CategoryScale, Tooltip, Filler);
 
@@ -32,6 +33,7 @@ export function themeColors() {
     muted: cssVar('--muted'),
     grid: cssVar('--border'),
     sleep: cssVar('--sleep'),
+    money: cssVar('--money'),
   };
 }
 
@@ -131,6 +133,108 @@ export function sleepChartConfig(sleep, dates, colors, { still = false } = {}) {
           // 12 hours fits most nights; a longer one stretches the axis to the next even hour.
           max: Math.max(12, Math.ceil(Math.max(0, ...hours) / 2) * 2),
           ticks: { color: colors.muted, stepSize: still ? 4 : 2, font: { size: still ? 11 : 10 } },
+          grid: { color: colors.grid },
+        },
+      },
+    },
+  };
+}
+
+/*
+ * Bars of money spent each day, with gaps where nothing was entered. Shared by History and the
+ * PDF.
+ *   spending: buildReport().spending;  dates: the report's dates
+ *   colors:   { money, muted, grid } as #rrggbb;  still: as for trendChartConfig
+ */
+export function spendingChartConfig(spending, dates, colors, { still = false } = {}) {
+  const dollars = spending.amounts.map((c) => (c === null ? null : c / 100));
+  return {
+    type: 'bar',
+    data: {
+      labels: dates.map(formatShort),
+      datasets: [{ data: dollars, backgroundColor: colors.money, borderRadius: 4, maxBarThickness: 28 }],
+    },
+    options: {
+      responsive: !still,
+      maintainAspectRatio: false,
+      animation: still ? false : { duration: 250 },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          enabled: !still,
+          callbacks: { label: (ctx) => formatMoney(Math.round(ctx.raw * 100)) },
+        },
+      },
+      scales: {
+        x: { ticks: { color: colors.muted, maxRotation: 0, autoSkipPadding: 12, font: { size: still ? 11 : 10 } }, grid: { display: false } },
+        y: {
+          min: 0,
+          suggestedMax: 10,
+          ticks: {
+            color: colors.muted,
+            maxTicksLimit: still ? 4 : 6,
+            precision: 0,
+            callback: (v) => `$${Number(v).toLocaleString('en-US')}`,
+            font: { size: still ? 11 : 10 },
+          },
+          grid: { color: colors.grid },
+        },
+      },
+    },
+  };
+}
+
+/*
+ * Bars of money spent per week (from weeklySpending()), labelled by the Sunday each week
+ * starts on. Weeks with nothing entered are gaps; a week cut short by the end of the range
+ * is drawn paler. History only.
+ *   colors: { money, muted, grid } as #rrggbb
+ */
+export function weeklySpendingChartConfig(weeks, colors) {
+  return {
+    type: 'bar',
+    data: {
+      labels: weeks.map((w) => formatShort(w.start)),
+      datasets: [
+        {
+          data: weeks.map((w) => (w.total === null ? null : w.total / 100)),
+          backgroundColor: weeks.map((w) => (w.partial ? `${colors.money}88` : colors.money)),
+          borderRadius: 4,
+          maxBarThickness: 36,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 250 },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: (items) => {
+              const w = weeks[items[0].dataIndex];
+              return `${formatShort(w.start)} – ${formatShort(w.end)}${w.partial ? ' (so far)' : ''}`;
+            },
+            label: (ctx) => {
+              const w = weeks[ctx.dataIndex];
+              return `${formatMoney(w.total)} · ${w.daysRecorded} ${w.daysRecorded === 1 ? 'day' : 'days'} entered`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: { ticks: { color: colors.muted, maxRotation: 0, autoSkipPadding: 8, font: { size: 10 } }, grid: { display: false } },
+        y: {
+          min: 0,
+          suggestedMax: 50,
+          ticks: {
+            color: colors.muted,
+            maxTicksLimit: 6,
+            precision: 0,
+            callback: (v) => `$${Number(v).toLocaleString('en-US')}`,
+            font: { size: 10 },
+          },
           grid: { color: colors.grid },
         },
       },

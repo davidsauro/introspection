@@ -22,7 +22,7 @@ const rating = (day, id) => day.ratings.find((r) => r.trackerId === id);
 test('a day with nothing saved comes back empty', async () => {
   const { status, data } = await c.get('/api/days/2026-03-01');
   assert.equal(status, 200);
-  assert.deepEqual(data, { date: '2026-03-01', notes: '', ratings: [], medications: [], trackerNotes: [], skills: [], period: null, ovulating: false, sleep: null });
+  assert.deepEqual(data, { date: '2026-03-01', notes: '', ratings: [], medications: [], trackerNotes: [], skills: [], period: null, ovulating: false, sleep: null, spentCents: null });
 });
 
 test('dates are validated', async () => {
@@ -297,4 +297,33 @@ test('sleep payloads are validated', async () => {
     assert.equal((await c.put('/api/days/2026-05-02', { sleep })).status, 400, JSON.stringify(sleep));
   }
   assert.equal((await c.put('/api/days/2026-05-02', { sleep: { hours: 24 } })).status, 200);
+});
+
+test('money spent: saved in cents, zero kept, replaced, and cleared', async () => {
+  let day = (await c.put('/api/days/2026-05-10', { spentCents: 1250 })).data;
+  assert.equal(day.spentCents, 1250);
+
+  await c.put('/api/days/2026-05-10', { notes: 'unrelated' }); // omitting it leaves it alone
+  assert.equal((await c.get('/api/days/2026-05-10')).data.spentCents, 1250);
+
+  // Spending nothing is an entry of its own, not the same as nothing entered.
+  day = (await c.put('/api/days/2026-05-10', { spentCents: 0 })).data;
+  assert.equal(day.spentCents, 0);
+
+  day = (await c.put('/api/days/2026-05-10', { spentCents: null })).data;
+  assert.equal(day.spentCents, null);
+
+  const range = (await c.get('/api/days?from=2026-05-11&to=2026-05-12')).data;
+  assert.equal(range.length, 0);
+  await c.put('/api/days/2026-05-12', { spentCents: 99 });
+  const [only] = (await c.get('/api/days?from=2026-05-11&to=2026-05-12')).data;
+  assert.equal(only.date, '2026-05-12');
+  assert.equal(only.spentCents, 99);
+});
+
+test('money spent payloads are validated', async () => {
+  for (const spentCents of [-1, 12.5, '1250', true, { cents: 1 }, 100_000_001]) {
+    assert.equal((await c.put('/api/days/2026-05-11', { spentCents })).status, 400, JSON.stringify(spentCents));
+  }
+  assert.equal((await c.put('/api/days/2026-05-11', { spentCents: 100_000_000 })).status, 200);
 });

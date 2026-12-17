@@ -141,6 +141,14 @@ const migrations = [
     date TEXT PRIMARY KEY
   );
   `,
+  // v8: money spent that day, in whole cents (so sums are exact). A row with 0 means she
+  // recorded spending nothing; no row means nothing was entered.
+  `
+  CREATE TABLE spending_log (
+    date TEXT PRIMARY KEY,
+    cents INTEGER NOT NULL CHECK (cents BETWEEN 0 AND 100000000)
+  );
+  `,
 ];
 
 function migrate() {
